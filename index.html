@@ -1,0 +1,1990 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  User, BookOpen, MapPin, Calendar, ArrowRight, Lock, Settings, 
+  LogOut, MessageSquare, Send, X, CheckCircle2, AlertTriangle, 
+  Compass, CreditCard, Edit3, Plus, ExternalLink, Menu, Bell, Info,
+  Trash2, PlusCircle, Shield, RefreshCw, Users, FileText, QrCode, 
+  Camera, Check, Upload, Sun, Moon, PieChart, BarChart3, HelpCircle, Mail,
+  Grid, Award, Briefcase, ChevronDown, BellRing, Sparkles
+} from 'lucide-react';
+
+// --- DATA INITIAL SEED ---
+const INITIAL_MAHASISWA = [
+  {
+    id: "m1",
+    nim: "2511198",
+    nama: "Nurul Padilah",
+    prodi: "Teknik Industri (2TIRB)",
+    fakultas: "Fakultas Teknologi Industri",
+    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150",
+    email: "nurul.padilah@student.nextgen.ac.id",
+    phone: "0812-9876-5432",
+    address: "Jl. Gajah Mada No. 12, Sekupang, Batam",
+    semester: "2025/2026 Genap (Minggu #14)",
+    kehadiran: { hadir: 41, izin: 2, sakit: 1, alpha: 1 },
+    kehadiranPerMatkul: {
+      j1: { hadir: 14, izin: 2, sakit: 1, alpha: 1 }, // TEORI PROBABILITAS
+      j2: { hadir: 12, izin: 0, sakit: 0, alpha: 0 }, // DASAR TI
+      j3: { hadir: 15, izin: 0, sakit: 0, alpha: 0 }  // SISTEM LOGISTIK
+    }
+  },
+  {
+    id: "m2",
+    nim: "2201010045",
+    nama: "Budi Santoso",
+    prodi: "Teknik Informatika (2TIRA)",
+    fakultas: "Fakultas Ilmu Komputer",
+    avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150",
+    email: "budi.santoso@student.nextgen.ac.id",
+    phone: "0813-1122-3344",
+    address: "Komp. Nagoya Hill Blok B4, Batam",
+    semester: "2025/2026 Genap (Minggu #14)",
+    kehadiran: { hadir: 37, izin: 3, sakit: 2, alpha: 1 },
+    kehadiranPerMatkul: {
+      j1: { hadir: 12, izin: 2, sakit: 1, alpha: 1 },
+      j2: { hadir: 11, izin: 1, sakit: 1, alpha: 0 },
+      j3: { hadir: 14, izin: 0, sakit: 0, alpha: 0 }
+    }
+  }
+];
+
+const INITIAL_DOSEN = [
+  {
+    id: "d1",
+    nidn: "0412088501",
+    nama: "Dr. Ir. Budi Raharjo, M.T.",
+    prodi: "Teknik Industri & Informatika",
+    avatar: "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150",
+    email: "budi.raharjo@lecturer.nextgen.ac.id",
+    phone: "0857-1122-3344",
+  }
+];
+
+// Jadwal Kuliah mirip dengan layout gambar ITEBA
+const INITIAL_JADWAL = [
+  {
+    id: "j1",
+    matkul: "TEORI PROBABILITAS",
+    prodi: "Teknik Industri",
+    kelas: "2TIRB",
+    waktu: "08:00 - 10:30 WIB",
+    lokasi: "Gedung A312",
+    sks: 3,
+    dosenId: "d1"
+  },
+  {
+    id: "j2",
+    matkul: "DASAR TEKNOLOGI INFORMASI DAN PEMROGRAMAN",
+    prodi: "Teknik Industri",
+    kelas: "2TIRB",
+    waktu: "10:40 - 12:20 WIB",
+    lokasi: "Gedung A312",
+    sks: 2,
+    dosenId: "d1"
+  },
+  {
+    id: "j3",
+    matkul: "SISTEM LOGISTIK & SUPPLY CHAIN",
+    prodi: "Teknik Industri",
+    kelas: "2TIRB",
+    waktu: "14:00 - 16:30 WIB",
+    lokasi: "Laboratorium Optimasi",
+    sks: 3,
+    dosenId: "d1"
+  }
+];
+
+// Database Absensi Live Terpusat
+const INITIAL_ABSENSI = [
+  {
+    id: "abs-1",
+    nama: "Siti Rahma",
+    nim: "2201010099",
+    matkul: "TEORI PROBABILITAS",
+    waktu: "22 Juni 2026, 08:05 WIB",
+    koordinat: "-1.0234, 104.0123",
+    metode: "GPS Geofence",
+    selfie: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150",
+    status: "Hadir"
+  }
+];
+
+// Pengajuan izin
+const INITIAL_IZIN = [
+  {
+    id: "iz-1",
+    nama: "Budi Santoso",
+    nim: "2201010045",
+    matkul: "DASAR TEKNOLOGI INFORMASI DAN PEMROGRAMAN",
+    alasan: "Sakit demam tinggi, melampirkan surat keterangan dokter.",
+    jenis: "Sakit",
+    lampiran: "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=500", 
+    status: "Menunggu Persetujuan"
+  }
+];
+
+export default function App() {
+  // --- KONFIGURASI STATE UTAMA ---
+  const [darkMode, setDarkMode] = useState(false); // DEFAULT FALSE AGAR SESUAI TAMPILAN TERANG DI GAMBAR KEDUA
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [loginError, setLoginError] = useState('');
+  
+  const [userRole, setUserRole] = useState('mahasiswa'); // 'mahasiswa' atau 'dosen'
+  const [currentUser, setCurrentUser] = useState(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // List Data State Live
+  const [mahasiswaList, setMahasiswaList] = useState(INITIAL_MAHASISWA);
+  const [jadwalList, setJadwalList] = useState(INITIAL_JADWAL);
+  const [absensiList, setAbsensiList] = useState(INITIAL_ABSENSI);
+  const [izinList, setIzinList] = useState(INITIAL_IZIN);
+
+  const [filterMatkulRekap, setFilterMatkulRekap] = useState("all"); 
+  const [filterSemesterRekap, setFilterSemesterRekap] = useState("2025/2026-genap");
+
+  // Notifikasi samping kanan persis seperti di gambar
+  const [notifications, setNotifications] = useState([
+    { id: 1, text: "Pembayaran Anda telah diterima.", time: "1 minggu yang lalu" },
+    { id: 2, text: "Anda masih memiliki tagihan di Institut Teknologi Batam", time: "1 minggu yang lalu" },
+    { id: 3, text: "Anda masih memiliki tagihan di Institut Teknologi Batam", time: "2 minggu yang lalu" },
+  ]);
+
+  // --- MODEL SESI PER KELAS / MATKUL (AUTO RESET / ISOLATED) ---
+  const [activeJadwalId, setActiveJadwalId] = useState("j1"); 
+  const [courseSessions, setCourseSessions] = useState({
+    j1: {
+      radius: 15, // AUTO FIXED 15 METER
+      lecturerLat: -1.0238,
+      lecturerLng: 104.0125,
+      qrCodeValue: "",
+      qrActive: false,
+      qrExpired: false,
+      gpsActive: true
+    },
+    j2: {
+      radius: 15, 
+      lecturerLat: -1.0245,
+      lecturerLng: 104.0130,
+      qrCodeValue: "",
+      qrActive: false,
+      qrExpired: false,
+      gpsActive: true
+    },
+    j3: {
+      radius: 15, 
+      lecturerLat: -1.0210,
+      lecturerLng: 104.0110,
+      qrCodeValue: "",
+      qrActive: false,
+      qrExpired: false,
+      gpsActive: true
+    }
+  });
+
+  // --- POPUP / MODAL ABSENSI MAHASISWA ---
+  const [selectedJadwalAbsen, setSelectedJadwalAbsen] = useState(null);
+  const [showAbsenOptions, setShowAbsenOptions] = useState(false);
+  const [activeAbsenMethod, setActiveAbsenMethod] = useState(null); // 'gps', 'qr', 'izin'
+
+  // Absen GPS State
+  const [simulatedDistance, setSimulatedDistance] = useState(8); 
+  const [showSelfieCapture, setShowSelfieCapture] = useState(false);
+  const [selfieStream, setSelfieStream] = useState(null);
+  const [capturedSelfieUrl, setCapturedSelfieUrl] = useState(null);
+  const videoRef = useRef(null);
+
+  // Absen QR State
+  const [qrInputManual, setQrInputManual] = useState('');
+  const [qrScanSuccess, setQrScanSuccess] = useState(false);
+
+  // Form Izin State
+  const [izinForm, setIzinForm] = useState({
+    jenis: 'Izin',
+    alasan: '',
+    lampiranPreview: null
+  });
+
+  // Toast notification
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  // Helper untuk mendapatkan konfigurasi sesi aktif (Sisi Dosen)
+  const activeSession = courseSessions[activeJadwalId] || {
+    radius: 15,
+    lecturerLat: -1.0238,
+    lecturerLng: 104.0125,
+    qrCodeValue: "",
+    qrActive: false,
+    qrExpired: false,
+    gpsActive: true
+  };
+
+  // Fungsi memperbarui sesi aktif secara parsial
+  const updateActiveSession = (updates) => {
+    setCourseSessions(prev => ({
+      ...prev,
+      [activeJadwalId]: {
+        ...prev[activeJadwalId],
+        ...updates
+      }
+    }));
+  };
+
+  // --- PROSES LOGIN MANDIRI BERDASARKAN EMAIL ---
+  const handleLoginSubmit = (e) => {
+    if (e) e.preventDefault();
+    const cleanEmail = emailInput.trim().toLowerCase();
+
+    if (!cleanEmail) {
+      setLoginError("Silakan masukkan email akademik Anda!");
+      return;
+    }
+
+    const mMatch = mahasiswaList.find(m => m.email.toLowerCase() === cleanEmail);
+    const dMatch = INITIAL_DOSEN.find(d => d.email.toLowerCase() === cleanEmail);
+
+    if (mMatch) {
+      setCurrentUser(mMatch);
+      setUserRole('mahasiswa');
+      setIsLoggedIn(true);
+      setLoginError('');
+      showToast(`Login berhasil sebagai Mahasiswa: ${mMatch.nama}`, "success");
+    } else if (dMatch) {
+      setCurrentUser(dMatch);
+      setUserRole('dosen');
+      setIsLoggedIn(true);
+      setLoginError('');
+      showToast(`Login berhasil sebagai Dosen: ${dMatch.nama}`, "success");
+    } else {
+      if (cleanEmail.endsWith('@student.nextgen.ac.id')) {
+        const dummyStudent = {
+          id: "m_temp",
+          nim: "2511198",
+          nama: cleanEmail.split('@')[0].split('.').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+          prodi: "Teknik Industri (2TIRB)",
+          fakultas: "Fakultas Teknologi Industri",
+          avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
+          email: cleanEmail,
+          semester: "2025/2026 Genap (Minggu #14)",
+          kehadiran: { hadir: 27, izin: 0, sakit: 0, alpha: 0 },
+          kehadiranPerMatkul: {
+            j1: { hadir: 9, izin: 0, sakit: 0, alpha: 0 },
+            j2: { hadir: 8, izin: 0, sakit: 0, alpha: 0 },
+            j3: { hadir: 10, izin: 0, sakit: 0, alpha: 0 }
+          }
+        };
+        setMahasiswaList([...mahasiswaList, dummyStudent]);
+        setCurrentUser(dummyStudent);
+        setUserRole('mahasiswa');
+        setIsLoggedIn(true);
+        setLoginError('');
+        showToast("Login berhasil (Siswa Baru)", "success");
+      } else if (cleanEmail.endsWith('@lecturer.nextgen.ac.id')) {
+        const dummyLecturer = {
+          id: "d_temp",
+          nidn: "0412080000",
+          nama: "Dosen " + cleanEmail.split('@')[0].toUpperCase(),
+          prodi: "Teknik Industri",
+          avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
+          email: cleanEmail,
+          phone: "0812-0000-1111"
+        };
+        setCurrentUser(dummyLecturer);
+        setUserRole('dosen');
+        setIsLoggedIn(true);
+        setLoginError('');
+        showToast("Login berhasil (Dosen Baru)", "success");
+      } else {
+        setLoginError("Email tidak dikenali. Gunakan domain @student.nextgen.ac.id atau @lecturer.nextgen.ac.id");
+      }
+    }
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setCurrentUser(null);
+    setEmailInput('');
+    setPasswordInput('');
+    setLoginError('');
+    showToast("Anda telah keluar dari sistem.", "info");
+  };
+
+  // --- WEBCAM UTILITY FOR SELFIE VERIFICATION ---
+  const startCamera = async () => {
+    setCapturedSelfieUrl(null);
+    setShowSelfieCapture(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      setSelfieStream(stream);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      console.log("Webcam access error: ", err);
+      showToast("Menggunakan simulasi kamera pengenal wajah...", "info");
+    }
+  };
+
+  const stopCamera = () => {
+    if (selfieStream) {
+      selfieStream.getTracks().forEach(track => track.stop());
+      setSelfieStream(null);
+    }
+    setShowSelfieCapture(false);
+  };
+
+  const capturePhoto = () => {
+    if (selfieStream && videoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoRef.current, 0, 0, 300, 300);
+      const dataUrl = canvas.toDataURL('image/png');
+      setCapturedSelfieUrl(dataUrl);
+      stopCamera();
+    } else {
+      // Fallback Photo
+      const randomAvatars = [
+        "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300",
+        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300"
+      ];
+      const fallbackUrl = randomAvatars[Math.floor(Math.random() * randomAvatars.length)];
+      setCapturedSelfieUrl(fallbackUrl);
+      setShowSelfieCapture(false);
+      showToast("Simulasi Selfie Berhasil Diambil!", "success");
+    }
+  };
+
+  // --- PROSES ABSENSI ---
+  const handleAbsenGpsSubmit = () => {
+    const currentCourseSession = courseSessions[selectedJadwalAbsen?.id] || activeSession;
+
+    if (!currentCourseSession.gpsActive) {
+      showToast("Gagal: Sensor GPS dinonaktifkan oleh dosen untuk matkul ini!", "error");
+      return;
+    }
+
+    if (!capturedSelfieUrl) {
+      showToast("Harap lakukan verifikasi foto wajah (selfie)!", "error");
+      return;
+    }
+
+    if (simulatedDistance > currentCourseSession.radius) {
+      showToast("Gagal: Anda di luar jangkauan area absensi!", "error");
+      return;
+    }
+
+    const newRecord = {
+      id: "abs-" + Date.now(),
+      nama: currentUser.nama,
+      nim: currentUser.nim,
+      matkul: selectedJadwalAbsen.matkul,
+      waktu: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB",
+      koordinat: `${(currentCourseSession.lecturerLat + (simulatedDistance * 0.00001)).toFixed(5)}, ${(currentCourseSession.lecturerLng + (simulatedDistance * 0.00001)).toFixed(5)}`,
+      metode: "GPS Geofence",
+      selfie: capturedSelfieUrl,
+      status: "Hadir"
+    };
+
+    setAbsensiList([newRecord, ...absensiList]);
+    
+    setMahasiswaList(prev => prev.map(m => {
+      if (m.id === currentUser.id) {
+        const updatedKehadiranPerMatkul = { ...m.kehadiranPerMatkul };
+        const matkulId = selectedJadwalAbsen.id;
+        if (!updatedKehadiranPerMatkul[matkulId]) {
+          updatedKehadiranPerMatkul[matkulId] = { hadir: 0, izin: 0, sakit: 0, alpha: 0 };
+        }
+        updatedKehadiranPerMatkul[matkulId] = {
+          ...updatedKehadiranPerMatkul[matkulId],
+          hadir: updatedKehadiranPerMatkul[matkulId].hadir + 1
+        };
+
+        return {
+          ...m,
+          kehadiran: { ...m.kehadiran, hadir: m.kehadiran.hadir + 1 },
+          kehadiranPerMatkul: updatedKehadiranPerMatkul
+        };
+      }
+      return m;
+    }));
+
+    showToast("Absensi GPS berhasil disimpan!", "success");
+    resetAbsenFlow();
+  };
+
+  const handleAbsenQrSubmit = () => {
+    const currentCourseSession = courseSessions[selectedJadwalAbsen?.id] || activeSession;
+
+    if (!currentCourseSession.qrActive) {
+      showToast("Gagal: Sesi QR Code belum dibuka oleh dosen untuk matkul ini!", "error");
+      return;
+    }
+
+    if (qrInputManual !== currentCourseSession.qrCodeValue) {
+      showToast("Kode QR tidak valid atau telah kedaluwarsa!", "error");
+      return;
+    }
+
+    if (!capturedSelfieUrl) {
+      showToast("Harap lakukan verifikasi foto wajah (selfie)!", "error");
+      return;
+    }
+
+    const newRecord = {
+      id: "abs-" + Date.now(),
+      nama: currentUser.nama,
+      nim: currentUser.nim,
+      matkul: selectedJadwalAbsen.matkul,
+      waktu: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB",
+      koordinat: "Verifikasi Kode QR",
+      metode: "QR Code Pemindaian",
+      selfie: capturedSelfieUrl,
+      status: "Hadir"
+    };
+
+    setAbsensiList([newRecord, ...absensiList]);
+
+    setMahasiswaList(prev => prev.map(m => {
+      if (m.id === currentUser.id) {
+        const updatedKehadiranPerMatkul = { ...m.kehadiranPerMatkul };
+        const matkulId = selectedJadwalAbsen.id;
+        if (!updatedKehadiranPerMatkul[matkulId]) {
+          updatedKehadiranPerMatkul[matkulId] = { hadir: 0, izin: 0, sakit: 0, alpha: 0 };
+        }
+        updatedKehadiranPerMatkul[matkulId] = {
+          ...updatedKehadiranPerMatkul[matkulId],
+          hadir: updatedKehadiranPerMatkul[matkulId].hadir + 1
+        };
+
+        return {
+          ...m,
+          kehadiran: { ...m.kehadiran, hadir: m.kehadiran.hadir + 1 },
+          kehadiranPerMatkul: updatedKehadiranPerMatkul
+        };
+      }
+      return m;
+    }));
+
+    showToast("Absensi QR Code berhasil terverifikasi!", "success");
+    resetAbsenFlow();
+  };
+
+  const handleIzinSubmit = (e) => {
+    e.preventDefault();
+    if (!izinForm.alasan.trim()) {
+      showToast("Harap berikan alasan izin Anda secara jelas!", "error");
+      return;
+    }
+
+    const newIzin = {
+      id: "iz-" + Date.now(),
+      nama: currentUser.nama,
+      nim: currentUser.nim,
+      matkul: selectedJadwalAbsen.matkul,
+      alasan: izinForm.alasan,
+      jenis: izinForm.jenis,
+      lampiran: izinForm.lampiranPreview || "https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=400",
+      status: "Menunggu Persetujuan"
+    };
+
+    setIzinList([newIzin, ...izinList]);
+    showToast("Permohonan izin sakit berhasil diajukan!", "success");
+    resetAbsenFlow();
+  };
+
+  const resetAbsenFlow = () => {
+    setSelectedJadwalAbsen(null);
+    setShowAbsenOptions(false);
+    setActiveAbsenMethod(null);
+    setCapturedSelfieUrl(null);
+    setQrInputManual('');
+    setQrScanSuccess(false);
+    setIzinForm({ jenis: 'Izin', alasan: '', lampiranPreview: null });
+    stopCamera();
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setIzinForm({ ...izinForm, lampiranPreview: reader.result });
+      };
+      reader.readAsDataURL(file);
+      showToast("Lampiran surat berhasil diunggah!", "success");
+    }
+  };
+
+  const handleIzinDecision = (id, decision) => {
+    const targetIzin = izinList.find(i => i.id === id);
+    if (!targetIzin) return;
+
+    setIzinList(prev => prev.map(item => {
+      if (item.id === id) {
+        return { ...item, status: decision === 'APPROVE' ? 'Disetujui' : 'Ditolak' };
+      }
+      return item;
+    }));
+
+    if (decision === 'APPROVE') {
+      const fieldToUpdate = targetIzin.jenis === 'Sakit' ? 'sakit' : 'izin';
+      const targetMatkulObj = jadwalList.find(j => j.matkul === targetIzin.matkul);
+      const matkulId = targetMatkulObj ? targetMatkulObj.id : "j1";
+
+      setMahasiswaList(prev => prev.map(m => {
+        if (m.nim === targetIzin.nim) {
+          const updatedKehadiranPerMatkul = { ...m.kehadiranPerMatkul };
+          if (!updatedKehadiranPerMatkul[matkulId]) {
+            updatedKehadiranPerMatkul[matkulId] = { hadir: 0, izin: 0, sakit: 0, alpha: 0 };
+          }
+          updatedKehadiranPerMatkul[matkulId] = {
+            ...updatedKehadiranPerMatkul[matkulId],
+            [fieldToUpdate]: (updatedKehadiranPerMatkul[matkulId][fieldToUpdate] || 0) + 1
+          };
+
+          return {
+            ...m,
+            kehadiran: { ...m.kehadiran, [fieldToUpdate]: m.kehadiran[fieldToUpdate] + 1 },
+            kehadiranPerMatkul: updatedKehadiranPerMatkul
+          };
+        }
+        return m;
+      }));
+
+      const newRecord = {
+        id: "abs-" + Date.now(),
+        nama: targetIzin.nama,
+        nim: targetIzin.nim,
+        matkul: targetIzin.matkul,
+        waktu: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + " WIB",
+        koordinat: "-",
+        metode: "Pengajuan Izin",
+        selfie: targetIzin.lampiran,
+        status: targetIzin.jenis
+      };
+      setAbsensiList([newRecord, ...absensiList]);
+    }
+
+    showToast(`Pengajuan ${targetIzin.jenis} telah ${decision === 'APPROVE' ? 'Disetujui' : 'Ditolak'}!`, decision === 'APPROVE' ? 'success' : 'error');
+  };
+
+  // --- PERHITUNGAN STATISTIK GLOBAL ---
+  const totalSks = jadwalList.reduce((acc, curr) => acc + curr.sks, 0);
+  const selectedMahasiswaData = isLoggedIn && userRole === 'mahasiswa' 
+    ? (mahasiswaList.find(m => m.id === currentUser?.id) || mahasiswaList[0]) 
+    : mahasiswaList[0];
+    
+  let totalHadirAll = 0;
+  let totalSesiAll = 0;
+  if (selectedMahasiswaData && selectedMahasiswaData.kehadiranPerMatkul) {
+    Object.values(selectedMahasiswaData.kehadiranPerMatkul).forEach(k => {
+      totalHadirAll += k.hadir;
+      totalSesiAll += (k.hadir + k.izin + k.sakit + k.alpha);
+    });
+  }
+  const persentaseKehadiran = totalSesiAll > 0 ? Math.round((totalHadirAll / totalSesiAll) * 100) : 100;
+
+  // --- NAVIGATION ITEMS LIST (SESUAI GAMBAR SIAKAD ITEBA) ---
+  const sidebarMenuItems = [
+    { title: "Dashboard", active: true, icon: Grid },
+    { title: "Biodata", active: false, icon: User },
+    { title: "Jadwal Perkuliahan", active: false, icon: Calendar },
+    { title: "Kartu Rencana Studi", active: false, icon: CreditCard },
+    { title: "Tagihan", active: false, icon: Mail },
+    { title: "Transkrip Sementara", active: false, icon: FileText },
+    { title: "Kartu Hasil Studi", active: false, icon: Award },
+    { title: "Bimbingan Akademik", active: false, icon: Users },
+    { title: "Jadwal Ujian", active: false, icon: Calendar },
+    { title: "Pengajuan Cuti", active: false, icon: FileText },
+    { title: "Layanan Akademik", active: false, icon: ChevronDown, hasSub: true },
+    { title: "Aspirasi", active: false, icon: MessageSquare },
+    { title: "Office 365", active: false, icon: ExternalLink }
+  ];
+
+  return (
+    <div className={darkMode ? "dark" : ""}>
+      {/* Container utama dengan warna tema ITEBA: #1a202c (dark slate) & aksen hijau toska/cyan */}
+      <div className="min-h-screen bg-[#f3f6f9] dark:bg-[#12161b] text-slate-800 dark:text-slate-100 font-sans transition-colors duration-300 flex flex-col md:flex-row">
+        
+        {/* Sleek Alert Banner Toast */}
+        {toast && (
+          <div className="fixed top-5 right-5 z-[100] px-5 py-3.5 rounded-2xl text-xs font-bold shadow-2xl border border-teal-500 bg-[#182229]/95 text-teal-300 animate-bounce flex items-center gap-3">
+            <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-ping"></span>
+            {toast.message}
+          </div>
+        )}
+
+        {/* ================= GATED LOGIN SCREEN ================= */}
+        {!isLoggedIn ? (
+          <div className="min-h-screen w-full flex flex-col justify-center items-center p-4 relative overflow-hidden bg-slate-100 dark:bg-[#12161b]">
+            <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-teal-500/10 blur-3xl"></div>
+            <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl"></div>
+
+            <div className="w-full max-w-md bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl relative z-10">
+              
+              {/* Header Logo */}
+              <div className="text-center mb-8">
+                <div className="inline-flex bg-gradient-to-tr from-[#1b6ca8] to-teal-500 p-4 rounded-2xl mb-4 shadow-lg shadow-teal-500/30">
+                  <BookOpen className="w-8 h-8 text-white" />
+                </div>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">SIAKAD ITEBA</h1>
+                <p className="text-[10px] text-teal-600 dark:text-teal-400 font-bold uppercase tracking-widest mt-1">Sistem Informasi Akademik</p>
+              </div>
+
+              {/* Form login */}
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
+                <div>
+                  <label className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block mb-1">Email Akademik</label>
+                  <div className="relative">
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400" />
+                    <input 
+                      type="email" 
+                      value={emailInput} 
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="nurul.padilah@student.nextgen.ac.id"
+                      className="w-full bg-slate-50 dark:bg-[#13191f] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl pl-12 pr-4 py-3.5 text-xs focus:border-teal-500 outline-none transition"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block mb-1">Kata Sandi</label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400" />
+                    <input 
+                      type="password" 
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full bg-slate-50 dark:bg-[#13191f] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl pl-12 pr-4 py-3.5 text-xs focus:border-teal-500 outline-none transition"
+                    />
+                  </div>
+                </div>
+
+                {loginError && (
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-500/20 rounded-xl flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+                    <p className="text-rose-600 dark:text-rose-400 text-[11px] font-medium leading-tight">{loginError}</p>
+                  </div>
+                )}
+
+                <button 
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-teal-500 to-[#1b6ca8] hover:from-teal-400 hover:to-[#1b6ca8] text-white py-3.5 rounded-xl font-bold text-xs tracking-wide shadow-lg shadow-teal-650/20 transition"
+                >
+                  Masuk & Deteksi Hak Akses
+                </button>
+              </form>
+
+              {/* Quick test accounts */}
+              <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase text-center mb-3 tracking-widest">Akun Demo Pengujian Cepat</p>
+                <div className="space-y-2">
+                  <button 
+                    onClick={() => {
+                      setEmailInput('nurul.padilah@student.nextgen.ac.id');
+                      setLoginError('');
+                      showToast("Email Nurul Padilah di-set!", "info");
+                    }}
+                    className="w-full bg-slate-50 dark:bg-[#13191f] hover:bg-[#1e252b] border border-slate-200 dark:border-slate-800 p-2.5 rounded-xl text-left flex items-center justify-between text-[11px] transition"
+                  >
+                    <div>
+                      <span className="font-bold block text-slate-800 dark:text-slate-200">Nurul Padilah (Mahasiswa)</span>
+                      <span className="text-slate-400 font-mono text-[9px]">nurul.padilah@student.nextgen.ac.id</span>
+                    </div>
+                    <span className="bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[9px] px-2 py-0.5 rounded font-bold uppercase">Gunakan</span>
+                  </button>
+
+                  <button 
+                    onClick={() => {
+                      setEmailInput('budi.raharjo@lecturer.nextgen.ac.id');
+                      setLoginError('');
+                      showToast("Email Dosen di-set!", "info");
+                    }}
+                    className="w-full bg-slate-50 dark:bg-[#13191f] hover:bg-[#1e252b] border border-slate-200 dark:border-slate-800 p-2.5 rounded-xl text-left flex items-center justify-between text-[11px] transition"
+                  >
+                    <div>
+                      <span className="font-bold block text-slate-800 dark:text-slate-200">Dr. Ir. Budi Raharjo (Dosen)</span>
+                      <span className="text-slate-400 font-mono text-[9px]">budi.raharjo@lecturer.nextgen.ac.id</span>
+                    </div>
+                    <span className="bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[9px] px-2 py-0.5 rounded font-bold uppercase">Gunakan</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Theme toggle on login */}
+              <div className="flex justify-center mt-6">
+                <button 
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="text-xs text-slate-400 hover:text-teal-500 font-semibold flex items-center gap-1.5"
+                >
+                  {darkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-650" />}
+                  <span>Ubah ke Mode {darkMode ? "Terang" : "Gelap"}</span>
+                </button>
+              </div>
+
+            </div>
+          </div>
+        ) : (
+          /* ================= MAIN APPLICATION LANDING ================= */
+          <div className="flex-1 flex flex-col md:flex-row relative">
+            
+            {/* ================= LEFT SIDEBAR (MENGADOPTI SIAKAD ITEBA GELAP PERSIS SEPERTI REFF) ================= */}
+            <aside className={`w-64 bg-[#232d42] dark:bg-[#151a22] text-slate-100 p-6 flex flex-col justify-between shrink-0 transition-transform duration-300 md:translate-x-0 md:static fixed inset-y-0 left-0 z-50 ${
+              mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}>
+              <div className="space-y-6">
+                
+                {/* Logo & Flags */}
+                <div>
+                  <div className="flex justify-between items-center">
+                    <h2 className="text-base font-black text-teal-400 dark:text-teal-300 tracking-wider">SIAKAD ITEBA</h2>
+                    <button className="md:hidden" onClick={() => setMobileMenuOpen(false)}>
+                      <X className="w-5 h-5 text-white" />
+                    </button>
+                  </div>
+                  {/* Flag indicators */}
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="text-sm cursor-pointer" title="Bahasa Indonesia">🇮🇩</span>
+                    <span className="text-slate-500 text-xs">|</span>
+                    <span className="text-sm opacity-50 cursor-pointer hover:opacity-100" title="English">🇺🇸</span>
+                  </div>
+                </div>
+
+                {/* User Profile Card */}
+                <div className="flex items-center gap-3 py-3 border-b border-slate-700/60">
+                  <img 
+                    src={currentUser?.avatar} 
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-teal-400/40" 
+                    alt="Avatar" 
+                  />
+                  <div className="overflow-hidden flex-1">
+                    <h3 className="text-xs font-bold text-slate-100 truncate">{currentUser?.nama}</h3>
+                    <p className="text-[10px] text-slate-400 truncate font-mono">
+                      {userRole === 'mahasiswa' ? currentUser?.nim : `NIDN: ${currentUser?.nidn}`}
+                    </p>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </div>
+
+                {/* Navigation Items (Sesuai Gambar Referensi) */}
+                <nav className="space-y-1 overflow-y-auto max-h-[60vh] pr-1">
+                  {sidebarMenuItems.map((item, idx) => {
+                    const IconComp = item.icon;
+                    return (
+                      <button
+                        key={idx}
+                        onClick={() => {
+                          if (item.title === "Dashboard") {
+                            setMobileMenuOpen(false);
+                          } else {
+                            showToast(`Fitur ${item.title} disimulasikan aktif!`, "success");
+                          }
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition duration-150 ${
+                          item.active 
+                            ? 'bg-[#1b6ca8]/20 dark:bg-teal-950/20 text-teal-300 dark:text-teal-400 border-l-2 border-teal-400 pl-2' 
+                            : 'text-slate-300 hover:text-white hover:bg-slate-800/50 dark:hover:bg-slate-800/35'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <IconComp className="w-4 h-4 shrink-0" />
+                          <span>{item.title}</span>
+                        </div>
+                        {item.hasSub && <ChevronDown className="w-3 h-3 text-slate-400" />}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              {/* Bottom Actions (Logout & DarkMode) */}
+              <div className="pt-4 border-t border-slate-700/60 flex flex-col gap-2">
+                <button 
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white"
+                >
+                  {darkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
+                  <span>Mode {darkMode ? "Terang" : "Gelap"}</span>
+                </button>
+                <button 
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-rose-400 hover:bg-rose-500/10 transition"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            </aside>
+
+            {/* Backdrop Mobile Sidebar */}
+            {mobileMenuOpen && (
+              <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setMobileMenuOpen(false)}></div>
+            )}
+
+            {/* ================= MAIN CONTENT AREA ================= */}
+            <div className="flex-1 flex flex-col min-w-0">
+              
+              {/* TOP HEADER */}
+              <header className="bg-white dark:bg-[#182229] border-b border-slate-200 dark:border-slate-800/80 px-6 py-4 flex justify-between items-center z-30 shrink-0">
+                <div className="flex items-center gap-3">
+                  <button className="md:hidden p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => setMobileMenuOpen(true)}>
+                    <Menu className="w-5 h-5 text-slate-500" />
+                  </button>
+                  <h1 className="text-sm font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <span>Aplikasi</span> / <span className="text-[#1a73e8] dark:text-teal-400 font-extrabold">Dashboard</span>
+                  </h1>
+                </div>
+                <div className="flex items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <button onClick={() => showToast("Halaman utama berhasil disegarkan", "success")} className="hover:text-teal-400 flex items-center gap-1">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '6s' }} /> Aktualkan Data
+                  </button>
+                  <span className="text-slate-400 dark:text-teal-500">Batam, Riau Islands</span>
+                </div>
+              </header>
+
+              {/* MAIN BODY SCROLLABLE */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                
+                {/* 1. MAHASISWA FLOW COMPONENT (DIREKSI UTAMA PERSIS SEPERTI GAMBAR KEDUA) */}
+                {userRole === 'mahasiswa' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    
+                    {/* LEFT AREA: PENGUMUMAN, WELCOME & JADWAL */}
+                    <div className="lg:col-span-8 space-y-6">
+                      
+                      {/* PENGUMUMAN BANNER (Warna putih, border-l merah, border luar abu-abu tipis) */}
+                      <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#182229] border-l-4 border-l-red-500 p-4 rounded-r-xl rounded-l-md flex justify-between items-start shadow-sm">
+                        <div className="flex gap-3">
+                          <BellRing className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+                          <div className="text-xs">
+                            <span className="font-bold text-red-500 dark:text-red-400 block uppercase tracking-wider text-[10px]">PENGUMUMAN</span>
+                            <ul className="list-disc pl-4 mt-1 text-slate-700 dark:text-slate-300 space-y-1">
+                              <li>
+                                <a href="#calendars" className="text-[#1a73e8] dark:text-teal-400 hover:underline font-semibold">Kalender Akademik TA 2025/2026</a>
+                              </li>
+                            </ul>
+                          </div>
+                        </div>
+                        <button className="text-slate-400 hover:text-slate-600">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* WELCOME MOTIVATION BANNER (Latar putih, border abu tipis, maskot Owl) */}
+                      <div className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 flex flex-col sm:flex-row items-center gap-6 relative overflow-hidden shadow-sm">
+                        {/* Background space glow */}
+                        <div className="absolute top-[-20%] right-[-10%] w-60 h-60 bg-teal-500/5 blur-[80px] rounded-full"></div>
+
+                        {/* Owl Mascot SVG */}
+                        <div className="w-24 h-24 shrink-0 flex items-center justify-center relative bg-slate-50 dark:bg-teal-950/20 rounded-full border border-slate-200 dark:border-teal-500/20">
+                          <svg className="w-16 h-16 text-teal-600 dark:text-teal-500" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="16" y="20" width="32" height="32" rx="16" fill="currentColor" fillOpacity="0.15" stroke="currentColor" strokeWidth="2"/>
+                            <circle cx="25" cy="30" r="7" stroke="currentColor" strokeWidth="2" fill="white" fillOpacity="0.1"/>
+                            <circle cx="39" cy="30" r="7" stroke="currentColor" strokeWidth="2" fill="white" fillOpacity="0.1"/>
+                            <line x1="28" y1="30" x2="36" y2="30" stroke="currentColor" strokeWidth="2"/>
+                            <circle cx="25" cy="30" r="2" fill="currentColor"/>
+                            <circle cx="39" cy="30" r="2" fill="currentColor"/>
+                            <polygon points="32,35 30,39 34,35" fill="currentColor"/>
+                            <polygon points="16,20 12,12 24,18" fill="currentColor" fillOpacity="0.7"/>
+                            <polygon points="48,20 52,12 40,18" fill="currentColor" fillOpacity="0.7"/>
+                            <circle cx="10" cy="40" r="1.5" fill="currentColor" className="animate-ping"/>
+                            <circle cx="54" cy="25" r="1" fill="currentColor" className="animate-pulse"/>
+                          </svg>
+                          <div className="absolute bottom-0 right-0 bg-teal-500 text-white p-1 rounded-full animate-bounce">
+                            <Sparkles className="w-3 h-3" />
+                          </div>
+                        </div>
+
+                        {/* Welcome text */}
+                        <div className="space-y-1.5 text-center sm:text-left z-10">
+                          <h2 className="text-base font-black text-slate-800 dark:text-white leading-tight">
+                            Hi, {currentUser?.nama} ({currentUser?.nim})
+                          </h2>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Saat ini kamu berada di semester <span className="font-bold text-teal-600 dark:text-teal-400">{currentUser?.semester}</span>.
+                          </p>
+                          <p className="text-[11px] text-slate-400 italic">
+                            "Tetap semangat dan teruslah belajar!"
+                          </p>
+                        </div>
+                      </div>
+
+                      {}
+                      <section className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-6">
+                        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                          <div className="flex items-center gap-2">
+                            <BarChart3 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                            <h3 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
+                              STATISTIK KEHADIRAN MAHASISWA (1 SEMESTER PENUH)
+                            </h3>
+                          </div>
+                          <span className="bg-[#1b6ca8]/10 text-[#1b6ca8] dark:text-teal-400 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
+                            TA 2025/2026 Genap
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                          {/* Cumulative Card Left Side */}
+                          <div className="md:col-span-4 bg-gradient-to-tr from-[#1b6ca8] to-teal-600 text-white p-6 rounded-2xl shadow-md text-center space-y-2 relative overflow-hidden">
+                            <div className="absolute -top-10 -left-10 w-32 h-32 bg-white/5 rounded-full blur-xl"></div>
+                            <p className="text-[9px] uppercase tracking-widest font-extrabold text-teal-200">Kehadiran Kumulatif (Seluruh Matkul)</p>
+                            <div className="text-4xl font-black font-mono tracking-tight">{persentaseKehadiran}%</div>
+                            <p className="text-[10px] text-white/90">Syarat minimal SIAKAD ITEBA (&ge;75%)</p>
+                            <div className="pt-2">
+                              <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase ${persentaseKehadiran >= 75 ? 'bg-emerald-500/30 text-emerald-200' : 'bg-rose-500/30 text-rose-200'}`}>
+                                STATUS: {persentaseKehadiran >= 75 ? 'AMAN UNTUK UJIAN' : 'TERANCAM BLOKIR'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* List Breakdown right side */}
+                          <div className="md:col-span-8 space-y-4">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Detail Kehadiran Per Mata Kuliah</p>
+                            
+                            <div className="space-y-3.5">
+                              {jadwalList.map(j => {
+                                const stats = (selectedMahasiswaData.kehadiranPerMatkul && selectedMahasiswaData.kehadiranPerMatkul[j.id]) || { hadir: 0, izin: 0, sakit: 0, alpha: 0 };
+                                const totalMatkul = stats.hadir + stats.izin + stats.sakit + stats.alpha;
+                                const pctMatkul = totalMatkul > 0 ? Math.round((stats.hadir / totalMatkul) * 100) : 100;
+
+                                return (
+                                  <div key={j.id} className="space-y-1.5">
+                                    <div className="flex justify-between items-center text-xs">
+                                      <span className="font-extrabold text-slate-800 dark:text-slate-100 truncate max-w-[70%]">{j.matkul}</span>
+                                      <span className={`font-mono font-black ${pctMatkul >= 75 ? 'text-teal-600 dark:text-teal-400' : 'text-rose-500'}`}>{pctMatkul}%</span>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                      <div className="flex-1 bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                                        <div 
+                                          className={`h-full rounded-full transition-all duration-500 ${
+                                            pctMatkul >= 80 ? 'bg-emerald-500' : pctMatkul >= 75 ? 'bg-amber-500' : 'bg-rose-500'
+                                          }`}
+                                          style={{ width: `${pctMatkul}%` }}
+                                        ></div>
+                                      </div>
+                                      <span className="text-[10px] text-slate-450 shrink-0 font-medium">
+                                        ({stats.hadir} Hadir / {totalMatkul} Sesi)
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      {/* QUICK APPS LINK (Warna khusus: MBKM Rust-Orange, E-Learning Blue) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {/* MBKM (Warna Karat/Rust: #c24a2f) */}
+                        <div className="bg-[#c24a2f] text-white p-5 rounded-2xl flex items-center justify-between group hover:bg-[#b03d24] transition shadow-sm">
+                          <div className="space-y-1">
+                            <span className="text-[10px] text-white/80 font-bold uppercase tracking-wider block">MBKM</span>
+                            <button onClick={() => showToast("Menghubungkan ke Portal MBKM ITEBA...", "info")} className="text-xs font-bold text-white flex items-center gap-2 group-hover:underline">
+                              <Compass className="w-4 h-4" /> Go to MBKM Apps
+                            </button>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-1 transition" />
+                        </div>
+
+                        {/* E-LEARNING (Warna Biru: #0a5296) */}
+                        <div className="bg-[#0a5296] text-white p-5 rounded-2xl flex items-center justify-between group hover:bg-[#084583] transition shadow-sm">
+                          <div className="space-y-1">
+                            <span className="text-[10px] text-white/80 font-bold uppercase tracking-wider block">E-LEARNING</span>
+                            <button onClick={() => showToast("Menghubungkan ke Portal E-Learning...", "info")} className="text-xs font-bold text-white flex items-center gap-2 group-hover:underline">
+                              <Compass className="w-4 h-4" /> Go to E-Learning Apps
+                            </button>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-1 transition" />
+                        </div>
+                      </div>
+
+                      {/* JADWAL KULIAH HARI INI (Berlatar putih, border abu tipis pembatas) */}
+                      <section className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm space-y-4">
+                        <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2">
+                          <h2 className="text-xs font-black tracking-wider text-slate-500 dark:text-slate-400 uppercase">
+                            JADWAL KULIAH HARI INI (SENIN, 22 JUNI 2026)
+                          </h2>
+                        </div>
+
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800 space-y-4">
+                          {jadwalList.map((jadwal, idx) => {
+                            const isAlreadyAbsen = absensiList.some(
+                              (abs) => abs.nim === currentUser?.nim && abs.matkul === jadwal.matkul
+                            );
+
+                            return (
+                              <div 
+                                key={jadwal.id} 
+                                className={`pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden ${
+                                  idx === 0 ? 'pt-0' : ''
+                                }`}
+                              >
+                                <div className="space-y-1.5 pl-1">
+                                  <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-xs">
+                                    {jadwal.matkul}
+                                  </h3>
+                                  <p className="text-[11px] text-slate-500 font-medium">
+                                    {jadwal.prodi} ({jadwal.kelas})
+                                  </p>
+                                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
+                                    <span className="flex items-center gap-1">⏰ {jadwal.waktu}</span>
+                                    <span className="flex items-center gap-1">📍 {jadwal.lokasi}</span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between w-full sm:w-auto gap-4 pt-3 sm:pt-0 shrink-0">
+                                  <div className="flex items-center gap-3">
+                                    {/* SKS Badge */}
+                                    <div className="border border-sky-200 dark:border-sky-950 bg-sky-50 dark:bg-sky-950/20 px-3 py-1 rounded text-center shrink-0">
+                                      <span className="text-[10px] text-sky-650 dark:text-sky-400 font-mono font-bold leading-none">{jadwal.sks} SKS</span>
+                                    </div>
+
+                                    {/* Tombol Absen / Badge Absen Berhasil */}
+                                    {isAlreadyAbsen ? (
+                                      <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black text-[11px] px-4 py-2 rounded-xl flex items-center gap-1 shadow-sm">
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                        <span>Absen Berhasil</span>
+                                      </div>
+                                    ) : (
+                                      <button 
+                                        onClick={() => {
+                                          setSelectedJadwalAbsen(jadwal);
+                                          setShowAbsenOptions(true);
+                                        }}
+                                        className="bg-[#1b6ca8] hover:bg-[#155a8a] text-white font-extrabold text-[11px] px-4 py-2 rounded-xl transition shadow-sm whitespace-nowrap flex items-center gap-1"
+                                      >
+                                        <CheckCircle2 className="w-3.5 h-3.5" /> Absen
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+
+                    {/* RIGHT AREA: NOTIFIKASI */}
+                    <div className="lg:col-span-4 space-y-6">
+                      
+                      {/* NOTIFIKASI PANEL (Berlatar putih, border abu halus, unread dot merah menyala, tombol Lihat Semua navy) */}
+                      <div className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 space-y-4 shadow-sm">
+                        <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800/60 pb-3">
+                          <h3 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-widest flex items-center gap-1.5">
+                            NOTIFIKASI 
+                            <span className="bg-red-500/10 text-red-500 text-[10px] px-2 py-0.5 rounded-full font-mono font-black">
+                              {notifications.length}
+                            </span>
+                          </h3>
+                          <button 
+                            onClick={() => showToast("Membuka pusat notifikasi...", "info")} 
+                            className="bg-[#1c355e] hover:bg-[#152a50] text-white text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition"
+                          >
+                            Lihat Semua &rarr;
+                          </button>
+                        </div>
+
+                        <div className="space-y-4 divide-y divide-slate-50 dark:divide-slate-800">
+                          {notifications.map((notif, index) => (
+                            <div key={notif.id} className={`space-y-1 ${index > 0 ? 'pt-3' : ''}`}>
+                              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-tight flex items-center justify-between gap-2">
+                                <span className="flex-1">{notif.text}</span>
+                                {/* Dot merah untuk unread status */}
+                                <span className="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+                              </p>
+                              <span className="text-[10px] text-slate-400 block">
+                                {notif.time}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. DOSEN FLOW COMPONENT */}
+                {userRole === 'dosen' && (
+                  <div className="space-y-8 animate-fade-in">
+                    
+                    {/* Sesi Pengaturan Dosen */}
+                    <section className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 space-y-6 shadow-sm">
+                      <div className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800/60">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">⚙️</span>
+                          <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                            KONFIGURASI SESI ABSEN KULIAH
+                          </h3>
+                        </div>
+                        <span className="bg-[#1b6ca8]/10 text-[#1b6ca8] dark:text-teal-400 text-[9px] font-black px-2.5 py-1 rounded-full uppercase">Dosen Kontrol</span>
+                      </div>
+
+                      {/* Info Alert untuk Auto Reset/Load */}
+                      <div className="p-3.5 bg-sky-50 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900 text-xs rounded-xl flex items-center gap-3 text-sky-800 dark:text-sky-300">
+                        <Info className="w-5 h-5 shrink-0 text-sky-500" />
+                        <p className="leading-tight">
+                          Ganti mata kuliah di bawah untuk otomatis me-load konfigurasi GPS & QR khusus matkul tersebut. Konfigurasi lama akan tetap tersimpan secara aman!
+                        </p>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-6">
+                        {/* INPUT UTAMA: PILIH MATA KULIAH DIAJAR */}
+                        <div>
+                          <label className="text-[10px] font-bold text-[#1b6ca8] dark:text-teal-400 uppercase block mb-1.5">Mata Kuliah Yang Sedang Diatur</label>
+                          <select 
+                            value={activeJadwalId} 
+                            onChange={e => {
+                              setActiveJadwalId(e.target.value);
+                              showToast(`Sesi dimuat untuk: ${jadwalList.find(j => j.id === e.target.value)?.matkul}`, "info");
+                            }}
+                            className="w-full bg-slate-50 dark:bg-[#12161b] border-2 border-[#1b6ca8] dark:border-teal-500 p-3 rounded-xl text-xs outline-none text-slate-900 dark:text-white font-black"
+                          >
+                            {jadwalList.map(j => (
+                              <option key={j.id} value={j.id}>{j.kelas} - {j.matkul}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* GPS Geofence Status & Jangkauan */}
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1.5">Radius GPS & Status Geofence (Khusus Matkul Ini)</label>
+                          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between bg-slate-50 dark:bg-[#12161b] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 w-full">
+                            <div>
+                              <span className="text-xs font-bold block text-slate-800 dark:text-white">Jangkauan Geofence</span>
+                              <span className="text-[10px] text-[#1b6ca8] dark:text-teal-400 font-bold uppercase tracking-wider">🔒 AUTO LOCK: 15 METER</span>
+                            </div>
+                            
+                            {/* Tombol Toggle GPS */}
+                            <button
+                              onClick={() => {
+                                const nextState = !activeSession.gpsActive;
+                                updateActiveSession({ gpsActive: nextState });
+                                showToast(`GPS Geofence berhasil ${nextState ? 'diaktifkan (15m)' : 'dinonaktifkan'}!`, nextState ? 'success' : 'info');
+                              }}
+                              className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition duration-300 ${
+                                activeSession.gpsActive 
+                                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md' 
+                                  : 'bg-rose-600 hover:bg-rose-500 text-white shadow-md'
+                              }`}
+                            >
+                              {activeSession.gpsActive ? "🟢 GPS: AKTIF" : "🔴 GPS: NONAKTIF"}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Dynamic QR Code Generator */}
+                        <div className="bg-slate-50 dark:bg-[#12161b] border border-slate-200 dark:border-slate-850 p-5 rounded-2xl flex flex-col justify-center items-center gap-3 w-full sm:col-span-2">
+                          <span className="text-[10px] font-bold text-[#1b6ca8] dark:text-teal-400 uppercase tracking-widest block">Generator QR Code Kehadiran</span>
+                          
+                          {!activeSession.qrActive ? (
+                            /* TAMPILAN AWAL SEBELUM DOSEN MEMBUAT BARCODE */
+                            <div className="py-6 px-4 text-center space-y-3 w-full border border-dashed border-slate-300 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
+                              <QrCode className="w-10 h-10 text-slate-400 mx-auto" />
+                              <p className="text-[11px] text-slate-500 max-w-[220px] mx-auto">Sesi QR Code untuk kelas ini belum diaktifkan.</p>
+                              <button 
+                                onClick={() => {
+                                  updateActiveSession({
+                                    qrActive: true,
+                                    qrCodeValue: "KAMPUS-NEXTGEN-" + Math.floor(100000 + Math.random() * 900000),
+                                    qrExpired: false
+                                  });
+                                  showToast("Sesi QR Code berhasil dibuat untuk mata kuliah terpilih!", "success");
+                                }}
+                                className="bg-[#1b6ca8] hover:bg-[#155a8a] text-white font-bold py-2 px-5 rounded-xl text-[10px] transition shadow-md"
+                              >
+                                + Buat Sesi QR Code
+                              </button>
+                            </div>
+                          ) : (
+                            /* TAMPILAN SETELAH DOSEN MEMBUAT BARCODE */
+                            <div className="w-full flex flex-col items-center gap-3">
+                              <div className="bg-white p-2.5 rounded-xl shadow-inner flex items-center justify-center relative group">
+                                <div className="w-24 h-24 bg-slate-100 border border-dashed border-teal-350 flex items-center justify-center">
+                                  <QrCode className="w-16 h-16 text-teal-600 animate-pulse" />
+                                </div>
+                                {activeSession.qrExpired && (
+                                  <div className="absolute inset-0 bg-slate-900/90 flex items-center justify-center text-rose-400 font-bold text-[10px] rounded-xl">
+                                    QR KEDALUWARSA
+                                  </div>
+                                )}
+                              </div>
+                              
+                              <p className="text-[10px] text-slate-400 font-mono">Kode Sesi: {activeSession.qrCodeValue}</p>
+
+                              <div className="flex gap-2 w-full max-w-sm">
+                                <button 
+                                  onClick={() => {
+                                    updateActiveSession({ 
+                                      qrCodeValue: "KAMPUS-NEXTGEN-" + Math.floor(100000 + Math.random() * 900000), 
+                                      qrExpired: false
+                                    });
+                                    showToast("QR Code Baru Berhasil Dihasilkan!", "success");
+                                  }}
+                                  className="flex-1 bg-[#1b6ca8] hover:bg-[#155a8a] text-white font-bold py-2 rounded-xl text-[10px] transition"
+                                >
+                                  Ganti QR Baru
+                                </button>
+                                <button 
+                                  onClick={() => {
+                                    updateActiveSession({ qrExpired: !activeSession.qrExpired });
+                                    showToast(`QR Code ${!activeSession.qrExpired ? 'Diaktifkan' : 'Dinonaktifkan'}!`, "info");
+                                  }}
+                                  className={`px-3 py-2 rounded-xl font-bold text-[10px] transition ${activeSession.qrExpired ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}
+                                >
+                                  {activeSession.qrExpired ? 'Aktifkan' : 'Expired'}
+                                </button>
+                              </div>
+
+                              <button
+                                onClick={() => {
+                                  updateActiveSession({
+                                    qrActive: false,
+                                    qrCodeValue: ""
+                                  });
+                                  showToast("Sesi QR Code untuk kelas ini ditutup!", "error");
+                                }}
+                                className="w-full max-w-sm py-1.5 rounded-xl border border-rose-500/20 text-rose-500 hover:bg-rose-500/10 text-[10px] font-black uppercase transition"
+                              >
+                                Tutup Sesi QR Code
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+
+                    {}
+                    <section className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 space-y-6 shadow-sm">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800/60">
+                        <div className="flex items-center gap-2">
+                          <PieChart className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                          <div>
+                            <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                              📊 REKAP & PROYEKSI KEHADIRAN MAHASISWA (1 SEMESTER)
+                            </h3>
+                            <p className="text-[11px] text-slate-400">Analisis tingkat kehadiran, statistik semester berjalan & proyeksi semester mendatang.</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Filters */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50 dark:bg-[#12161b] p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div>
+                          <label className="text-[9px] font-bold text-slate-450 uppercase tracking-wider block mb-1">Pilih Mata Kuliah</label>
+                          <select 
+                            value={filterMatkulRekap}
+                            onChange={(e) => setFilterMatkulRekap(e.target.value)}
+                            className="w-full bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800 text-xs p-2.5 rounded-lg text-slate-800 dark:text-white font-semibold focus:border-teal-500 outline-none"
+                          >
+                            <option value="all">Semua Mata Kuliah (Kumulatif)</option>
+                            {jadwalList.map(j => (
+                              <option key={j.id} value={j.id}>{j.matkul} ({j.kelas})</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] font-bold text-slate-450 uppercase tracking-wider block mb-1">Target Semester</label>
+                          <select 
+                            value={filterSemesterRekap}
+                            onChange={(e) => {
+                              setFilterSemesterRekap(e.target.value);
+                              showToast(`Menampilkan data untuk ${e.target.value.replace('-', ' ').toUpperCase()}`, "info");
+                            }}
+                            className="w-full bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800 text-xs p-2.5 rounded-lg text-slate-800 dark:text-white font-semibold focus:border-teal-500 outline-none"
+                          >
+                            <option value="2025/2026-genap">Semester Genap 2025/2026 (Berjalan)</option>
+                            <option value="2026/2027-ganjil">Semester Ganjil 2026/2027 (Proyeksi Depan)</option>
+                            <option value="2026/2027-genap">Semester Genap 2026/2027 (Proyeksi Depan)</option>
+                          </select>
+                        </div>
+
+                        <div className="flex items-end">
+                          <div className="text-[10px] text-slate-450 italic p-2 bg-teal-50 dark:bg-teal-950/20 border border-teal-500/15 rounded-lg text-teal-750 dark:text-teal-400 flex items-center gap-1.5 w-full">
+                            <Sparkles className="w-4 h-4 shrink-0 text-teal-500" />
+                            <span>Proyeksi semester depan otomatis memperkirakan performa berdasarkan data historis semester berjalan.</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Rekap Table */}
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs text-left text-slate-500 dark:text-slate-300">
+                          <thead className="bg-slate-100 dark:bg-[#12161b] text-slate-500 dark:text-slate-400 uppercase text-[9px] tracking-wider">
+                            <tr>
+                              <th className="p-3">Mahasiswa</th>
+                              <th className="p-3">Hadir</th>
+                              <th className="p-3">Izin / Sakit</th>
+                              <th className="p-3">Alpha</th>
+                              <th className="p-3">Total Sesi</th>
+                              <th className="p-3">Persentase Kehadiran</th>
+                              <th className="p-3">Kelayakan Ujian</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {mahasiswaList.map(m => {
+                              let h = 0, i = 0, s = 0, a = 0;
+                              const isFuture = filterSemesterRekap.includes("2026/2027");
+
+                              if (filterMatkulRekap === "all") {
+                                Object.values(m.kehadiranPerMatkul || {}).forEach(k => {
+                                  h += k.hadir;
+                                  i += k.izin;
+                                  s += k.sakit;
+                                  a += k.alpha;
+                                });
+                              } else {
+                                const k = (m.kehadiranPerMatkul && m.kehadiranPerMatkul[filterMatkulRekap]) || { hadir: 0, izin: 0, sakit: 0, alpha: 0 };
+                                h = k.hadir;
+                                i = k.izin;
+                                s = k.sakit;
+                                a = k.alpha;
+                              }
+
+                              // Dynamic future projection algorithms
+                              if (isFuture) {
+                                h = Math.round(h * 1.05); // Simulated dynamic improvement projection
+                                i = Math.max(0, Math.round(i * 0.8));
+                                s = Math.max(0, Math.round(s * 0.9));
+                                a = Math.max(0, Math.round(a * 0.5));
+                              }
+
+                              const total = h + i + s + a;
+                              const pct = total > 0 ? Math.round((h / total) * 100) : 100;
+
+                              return (
+                                <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                                  <td className="p-3 flex items-center gap-3">
+                                    <img src={m.avatar} className="w-8 h-8 rounded-full object-cover shrink-0" alt="" />
+                                    <div>
+                                      <span className="font-bold text-slate-800 dark:text-white block">{m.nama}</span>
+                                      <span className="text-[9px] text-slate-400 font-mono">{m.nim} • {m.prodi}</span>
+                                    </div>
+                                  </td>
+                                  <td className="p-3 font-semibold text-slate-800 dark:text-slate-100">{h} Pertemuan</td>
+                                  <td className="p-3 text-amber-600 dark:text-amber-400">{i} Iz. / {s} Skt.</td>
+                                  <td className="p-3 text-rose-500 font-medium">{a} Alpha</td>
+                                  <td className="p-3 font-mono font-bold">{total} Sesi</td>
+                                  <td className="p-3">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-20 bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden shrink-0">
+                                        <div 
+                                          className={`h-full rounded-full ${
+                                            pct >= 80 ? 'bg-emerald-500' : pct >= 75 ? 'bg-amber-500' : 'bg-rose-500'
+                                          }`} 
+                                          style={{ width: `${pct}%` }}
+                                        ></div>
+                                      </div>
+                                      <span className={`font-mono font-black text-xs ${
+                                        pct >= 80 ? 'text-emerald-600 dark:text-emerald-400' : pct >= 75 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'
+                                      }`}>{pct}%</span>
+                                    </div>
+                                  </td>
+                                  <td className="p-3">
+                                    {pct >= 75 ? (
+                                      <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded font-black text-[9px] uppercase tracking-wider">Layak</span>
+                                    ) : (
+                                      <span className="bg-rose-500/10 text-rose-600 dark:text-rose-400 px-2 py-0.5 rounded font-black text-[9px] uppercase tracking-wider">Blokir</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+
+                    {/* Monitor Absensi Real-time */}
+                    <section className="space-y-4">
+                      <h2 className="text-xs font-black tracking-widest text-slate-500 dark:text-slate-400 uppercase">
+                        👥 MONITOR ABSENSI MAHASISWA MASUK (REAL-TIME)
+                      </h2>
+                      <div className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm overflow-x-auto">
+                        <table className="w-full text-xs text-left text-slate-500 dark:text-slate-300">
+                          <thead className="bg-slate-100 dark:bg-[#12161b] text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+                            <tr>
+                              <th className="p-3">Nama / NIM</th>
+                              <th className="p-3">Mata Kuliah</th>
+                              <th className="p-3">Metode / Info</th>
+                              <th className="p-3">Waktu</th>
+                              <th className="p-3">Selfie</th>
+                              <th className="p-3 text-center">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {absensiList.map(abs => (
+                              <tr key={abs.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-100/50 dark:hover:bg-slate-850/45 transition">
+                                <td className="p-3">
+                                  <span className="block font-bold text-slate-900 dark:text-white">{abs.nama}</span>
+                                  <span className="text-[10px] text-slate-400 font-mono">{abs.nim}</span>
+                                </td>
+                                <td className="p-3 font-semibold text-slate-700 dark:text-slate-200">{abs.matkul}</td>
+                                <td className="p-3 text-teal-600 dark:text-teal-400 font-semibold">{abs.metode}</td>
+                                <td className="p-3">{abs.waktu}</td>
+                                <td className="p-3">
+                                  <img src={abs.selfie} className="w-10 h-10 rounded-lg object-cover ring-1 ring-slate-350 dark:ring-slate-800" alt="Selfie" />
+                                </td>
+                                <td className="p-3 text-center">
+                                  <span className="inline-block px-3 py-1 rounded-full text-[10px] font-bold bg-teal-100 dark:bg-teal-950/80 text-teal-700 dark:text-teal-400">
+                                    {abs.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+
+                    {/* Panel Validasi Izin & Dokumen Pendukung */}
+                    <section className="space-y-4">
+                      <h2 className="text-xs font-black tracking-widest text-slate-500 dark:text-slate-400 uppercase">
+                        📬 VALIDASI PENGAJUAN SURAT IZIN & SAKIT
+                      </h2>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {izinList.map(iz => (
+                          <div 
+                            key={iz.id} 
+                            className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between"
+                          >
+                            <div className="space-y-3">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <h4 className="font-bold text-slate-900 dark:text-white text-sm">{iz.nama}</h4>
+                                  <p className="text-[10px] text-slate-400 font-mono">{iz.nim}</p>
+                                </div>
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  iz.jenis === 'Sakit' ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400' : 'bg-teal-100 dark:bg-teal-950/80 text-teal-700 dark:text-teal-400'
+                                }`}>
+                                  {iz.jenis}
+                                </span>
+                              </div>
+
+                              <div className="bg-slate-50 dark:bg-[#12161b] p-3 rounded-xl text-xs">
+                                <span className="text-[10px] text-slate-400 block font-bold mb-1">Mata Kuliah:</span>
+                                <p className="font-semibold">{iz.matkul}</p>
+                                <span className="text-[10px] text-slate-400 block font-bold mt-2 mb-1">Alasan Pengajuan:</span>
+                                <p className="text-slate-500 leading-relaxed">{iz.alasan}</p>
+                              </div>
+
+                              <div>
+                                <span className="text-[10px] text-slate-400 block font-bold mb-1.5">Lampiran Dokumen/Foto:</span>
+                                <a 
+                                  href={iz.lampiran} 
+                                  target="_blank" 
+                                  rel="noreferrer"
+                                  className="relative block h-40 bg-slate-100 dark:bg-slate-950 rounded-xl overflow-hidden group border border-slate-200 dark:border-slate-800"
+                                >
+                                  <img src={iz.lampiran} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" alt="Lampiran" />
+                                  <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                                    <span className="bg-white/90 text-slate-900 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-md">
+                                      <ExternalLink className="w-3.5 h-3.5" /> Lihat Ukuran Penuh
+                                    </span>
+                                  </div>
+                                </a>
+                              </div>
+                            </div>
+
+                            <div className="pt-4 border-t border-slate-100 dark:border-slate-800/60 flex justify-between items-center">
+                              <span className={`text-[10px] font-bold ${
+                                iz.status === 'Disetujui' ? 'text-teal-500' : iz.status === 'Ditolak' ? 'text-rose-500' : 'text-amber-500 animate-pulse'
+                              }`}>
+                                • Status: {iz.status}
+                              </span>
+
+                              {iz.status === 'Menunggu Persetujuan' && (
+                                <div className="flex gap-2">
+                                  <button 
+                                    onClick={() => handleIzinDecision(iz.id, 'REJECT')}
+                                    className="bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold px-3 py-2 rounded-xl transition"
+                                  >
+                                    Tolak
+                                  </button>
+                                  <button 
+                                    onClick={() => handleIzinDecision(iz.id, 'APPROVE')}
+                                    className="bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-bold px-3 py-2 rounded-xl transition"
+                                  >
+                                    Setujui
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* ================= MODAL ABSENSI MAHASISWA ================= */}
+        {/* ========================================================= */}
+        {showAbsenOptions && selectedJadwalAbsen && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[80] flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-[#182229] border border-slate-200 dark:border-slate-800 w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl animate-scale-in">
+              
+              {/* Header Modal */}
+              <div className="bg-[#12161b] text-white p-5 flex justify-between items-center">
+                <div>
+                  <span className="text-[10px] text-teal-400 font-bold uppercase tracking-wider block">Validasi Kehadiran Kelas</span>
+                  <h3 className="font-bold text-sm truncate">{selectedJadwalAbsen.matkul}</h3>
+                </div>
+                <button 
+                  onClick={resetAbsenFlow} 
+                  className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 transition text-slate-300 hover:text-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 md:p-8 space-y-6">
+                
+                {/* PILIHAN METODE ABSENSI */}
+                {!activeAbsenMethod && (
+                  <div className="space-y-4 text-center">
+                    <p className="text-xs text-slate-500">Silakan pilih metode absensi yang diaktifkan oleh dosen pengajar.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      
+                      {/* Metode GPS */}
+                      <button 
+                        onClick={() => {
+                          setActiveAbsenMethod('gps');
+                          setSimulatedDistance(8);
+                        }}
+                        className="bg-slate-50 dark:bg-[#12161b] hover:bg-teal-500/10 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-teal-500/50 transition-all text-center flex flex-col items-center gap-3.5 group"
+                      >
+                        <div className="p-3 bg-teal-100 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 rounded-xl group-hover:scale-105 transition-all">
+                          <MapPin className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold block text-slate-800 dark:text-white">Absen GPS</span>
+                          <span className="text-[10px] text-slate-400 block mt-1">Geofence Lokasi Dosen</span>
+                        </div>
+                      </button>
+
+                      {/* Metode QR */}
+                      <button 
+                        onClick={() => {
+                          setActiveAbsenMethod('qr');
+                        }}
+                        className="bg-slate-50 dark:bg-[#12161b] hover:bg-teal-500/10 p-5 rounded-2xl border border-slate-200 dark:border-slate-850 hover:border-teal-500/50 cursor-pointer transition-all text-center flex flex-col items-center gap-3.5 group relative"
+                      >
+                        {/* Menandai status keaktifan tetapi tidak mengunci tombol */}
+                        {!(courseSessions[selectedJadwalAbsen?.id]?.qrActive) && (
+                          <span className="absolute top-2 right-2 bg-amber-500/15 text-amber-500 text-[8px] font-black uppercase px-2 py-0.5 rounded">
+                            Sesi Belum Aktif
+                          </span>
+                        )}
+                        <div className="p-3 rounded-xl transition-all bg-teal-100 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 group-hover:scale-105">
+                          <QrCode className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold block text-slate-800 dark:text-white">Absen QR Code</span>
+                          <span className="text-[10px] text-slate-400 block mt-1">
+                            {(courseSessions[selectedJadwalAbsen?.id]?.qrActive) ? "Scan QR Dosen" : "Dosen Belum Mulai"}
+                          </span>
+                        </div>
+                      </button>
+
+                      {/* Keterangan Izin */}
+                      <button 
+                        onClick={() => {
+                          setActiveAbsenMethod('izin');
+                          setIzinForm({ ...izinForm, jenis: 'Izin' });
+                        }}
+                        className="bg-slate-50 dark:bg-[#12161b] hover:bg-teal-500/10 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-teal-500/50 transition-all text-center flex flex-col items-center gap-3.5 group"
+                      >
+                        <div className="p-3 bg-teal-100 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 rounded-xl group-hover:scale-105 transition-all">
+                          <FileText className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold block text-slate-800 dark:text-white">Keterangan Izin</span>
+                          <span className="text-[10px] text-slate-400 block mt-1">Sakit / Surat Izin Resmi</span>
+                        </div>
+                      </button>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* WORKPLACE METHODE 1: ABSEN GPS */}
+                {activeAbsenMethod === 'gps' && (
+                  <div className="space-y-6">
+                    <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <h4 className="text-xs font-black text-teal-600 dark:text-teal-400 uppercase flex items-center gap-1">📍 Verifikasi Radius GPS Geofence</h4>
+                      <button onClick={() => setActiveAbsenMethod(null)} className="text-xs text-slate-400 font-bold hover:text-slate-600">&larr; Ganti Metode</button>
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-6 items-center">
+                      {/* Peta Geofence Interaktif */}
+                      <div className="space-y-4">
+                        <div className="bg-slate-100 dark:bg-[#12161b] h-52 rounded-2xl border border-slate-200 dark:border-slate-800 relative flex items-center justify-center overflow-hidden">
+                          
+                          {/* Jibble Radar Ring Pulsing */}
+                          <div className={`radar-pulse absolute w-36 h-36 border-2 border-teal-500/20 rounded-full flex items-center justify-center`}>
+                            <div className="w-3.5 h-3.5 bg-teal-600 border-2 border-white rounded-full absolute animate-pulse" title="Dosen"></div>
+                          </div>
+
+                          {/* Mahasiswa Pin Node */}
+                          {(courseSessions[selectedJadwalAbsen?.id]?.gpsActive) && (
+                            <div 
+                              className="absolute transition-all duration-300 text-center z-10"
+                              style={{
+                                transform: `translate(${Math.cos(45) * simulatedDistance * 3.2}px, ${Math.sin(45) * simulatedDistance * 3.2}px)`
+                              }}
+                            >
+                              <div className={`w-3.5 h-3.5 ${simulatedDistance <= (courseSessions[selectedJadwalAbsen?.id]?.radius) ? 'bg-emerald-500' : 'bg-rose-500'} border-2 border-white rounded-full`} title="Anda"></div>
+                              <span className="bg-slate-950 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-md shadow-md absolute top-4 left-1/2 -translate-x-1/2 whitespace-nowrap">Anda ({simulatedDistance}m)</span>
+                            </div>
+                          )}
+
+                          <div className="absolute bottom-3 left-3 bg-slate-900/90 text-white text-[9px] font-bold p-2 rounded-lg">
+                            Jibble Radar - Radius 15m
+                          </div>
+                        </div>
+
+                        {/* Slider Simulasi Jarak */}
+                        <div className="bg-slate-100 dark:bg-[#12161b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                          <label className="text-[10px] text-slate-400 block font-bold uppercase">Simulasi Jarak Anda dari Dosen:</label>
+                          <div className="flex items-center gap-3">
+                            <input 
+                              type="range" 
+                              min="2" 
+                              max="40" 
+                              disabled={!(courseSessions[selectedJadwalAbsen?.id]?.gpsActive)}
+                              value={simulatedDistance} 
+                              onChange={e => setSimulatedDistance(parseInt(e.target.value))} 
+                              className="w-full accent-teal-600"
+                            />
+                            <span className="font-mono text-xs font-bold shrink-0">{simulatedDistance}m</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Status Radius & Selfie Verification Area */}
+                      <div className="space-y-4">
+                        
+                        {/* Kondisi GPS Dinonaktifkan oleh Dosen */}
+                        {!(courseSessions[selectedJadwalAbsen?.id]?.gpsActive) ? (
+                          <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-50 dark:bg-rose-950/20 text-rose-800 dark:text-rose-400 text-xs">
+                            <p className="font-black flex items-center gap-1.5 uppercase tracking-wider text-[10px] mb-1">
+                              ⚠️ GPS Dinonaktifkan
+                            </p>
+                            <p className="leading-tight">
+                              Dosen pengajar telah menonaktifkan fitur absensi berbasis GPS untuk mata kuliah ini. Silakan kembali dan gunakan metode **Absen QR Code** jika aktif atau ajukan **Keterangan Izin**.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className={`p-4 rounded-xl border text-xs ${
+                            simulatedDistance <= (courseSessions[selectedJadwalAbsen?.id]?.radius) 
+                              ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-500/30 text-emerald-800 dark:text-emerald-400' 
+                              : 'bg-rose-50 dark:bg-rose-950/20 border-rose-500/30 text-rose-800 dark:text-rose-400'
+                          }`}>
+                            <p className="font-black flex items-center gap-1.5 uppercase tracking-wider text-[10px] mb-1">
+                              {simulatedDistance <= (courseSessions[selectedJadwalAbsen?.id]?.radius) ? '✓ Di Dalam Radius (15m)' : '⚠️ Di Luar Radius (15m)'}
+                            </p>
+                            <p className="leading-tight">
+                              {simulatedDistance <= (courseSessions[selectedJadwalAbsen?.id]?.radius) 
+                                ? `Jarak Anda (${simulatedDistance}m) berada di bawah jangkauan maksimal dosen (15m) untuk matkul ini. Absensi diperbolehkan!`
+                                : `Jarak Anda (${simulatedDistance}m) berada di luar batas geofence dosen (15m). Silakan dekati area kelas.`
+                              }
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Selfie Camera Capture */}
+                        {!capturedSelfieUrl ? (
+                          <div className="border border-dashed border-slate-300 dark:border-slate-800 p-6 rounded-2xl text-center space-y-3">
+                            <Camera className="w-8 h-8 text-teal-600 dark:text-teal-450 mx-auto animate-pulse" />
+                            <p className="text-xs text-slate-500 leading-snug">Sistem memerlukan selfie wajah untuk verifikasi kehadiran Anda.</p>
+                            <button 
+                              onClick={startCamera}
+                              disabled={simulatedDistance > (courseSessions[selectedJadwalAbsen?.id]?.radius) || !(courseSessions[selectedJadwalAbsen?.id]?.gpsActive)}
+                              className="bg-teal-600 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white font-bold text-xs py-2 px-5 rounded-xl transition shadow-md"
+                            >
+                              Mulai Selfie Kamera
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <span className="text-[10px] text-slate-400 font-bold block uppercase">Foto Selfie Anda:</span>
+                            <div className="relative w-40 h-40 mx-auto rounded-2xl overflow-hidden border-2 border-teal-600">
+                              <img src={capturedSelfieUrl} className="w-full h-full object-cover" alt="Selfie Captures" />
+                              <button onClick={() => setCapturedSelfieUrl(null)} className="absolute top-2 right-2 p-1 rounded-full bg-rose-600 text-white text-[10px]">Ganti</button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Submit Button */}
+                        <button 
+                          onClick={handleAbsenGpsSubmit}
+                          disabled={simulatedDistance > (courseSessions[selectedJadwalAbsen?.id]?.radius) || !capturedSelfieUrl || !(courseSessions[selectedJadwalAbsen?.id]?.gpsActive)}
+                          className="w-full bg-emerald-600 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white font-bold py-3 text-xs rounded-xl transition uppercase tracking-wider shadow-md"
+                        >
+                          Kirim Absensi Sekarang
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* WORKPLACE METHODE 2: ABSEN QR CODE */}
+                {activeAbsenMethod === 'qr' && (
+                  <div className="space-y-6">
+                    <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <h4 className="text-xs font-black text-teal-600 dark:text-teal-400 uppercase flex items-center gap-1">🔍 Pemindai QR Code Sesi</h4>
+                      <button onClick={() => setActiveAbsenMethod(null)} className="text-xs text-slate-400 font-bold hover:text-slate-600">&larr; Ganti Metode</button>
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-6 items-center">
+                      {/* Scanner Simulation */}
+                      <div className="space-y-4">
+                        <div className="bg-slate-100 dark:bg-[#12161b] h-52 rounded-2xl border border-slate-200 dark:border-slate-800 relative flex items-center justify-center overflow-hidden">
+                          <div className="absolute w-32 h-32 border-2 border-teal-500 rounded-2xl flex items-center justify-center">
+                            <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-teal-600"></div>
+                            <div className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-teal-600"></div>
+                            <div className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-teal-600"></div>
+                            <div className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-teal-600"></div>
+                            <div className="w-full h-1 bg-teal-500 animate-bounce"></div>
+                          </div>
+                          <div className="absolute bottom-3 left-3 bg-slate-900/90 text-white text-[9px] font-bold p-2 rounded-lg">
+                            Kamera Scanner Terbuka
+                          </div>
+                        </div>
+
+                        {/* Input manual kode QR */}
+                        <div className="bg-slate-100 dark:bg-[#12161b] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                          <label className="text-[10px] text-slate-400 block font-bold uppercase">Simulasi Pemindaian Kode QR:</label>
+                          <div className="flex gap-2">
+                            <input 
+                              type="text" 
+                              value={qrInputManual} 
+                              onChange={e => setQrInputManual(e.target.value)} 
+                              placeholder="Masukkan / Tempel kode hasil scan..."
+                              className="w-full bg-white dark:bg-slate-900 p-2.5 rounded-xl text-xs border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white"
+                            />
+                            <button 
+                              onClick={() => {
+                                setQrInputManual(courseSessions[selectedJadwalAbsen?.id]?.qrCodeValue || "KAMPUS-BELUM-BUAT");
+                                setQrScanSuccess(true);
+                                showToast("QR Code Sukses Dipindai!", "success");
+                              }}
+                              className="bg-teal-600 text-white text-[10px] font-bold px-3.5 rounded-xl animate-pulse"
+                            >
+                              Auto Scan
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Selfie Capture and Confirm */}
+                      <div className="space-y-4">
+                        {/* KONDISI DINAMIS PESAN INFORMASI APABILA SESI QR BELUM AKTIF DI MAHASISWA */}
+                        {qrInputManual === (courseSessions[selectedJadwalAbsen?.id]?.qrCodeValue) && (courseSessions[selectedJadwalAbsen?.id]?.qrActive) ? (
+                          <div className="p-3 bg-emerald-100 dark:bg-emerald-950/20 border border-emerald-500/30 text-emerald-800 dark:text-emerald-400 text-xs rounded-xl">
+                            ✓ QR Code Terbaca & Tervalidasi. Silakan ambil foto selfie untuk konfirmasi absensi Anda!
+                          </div>
+                        ) : !(courseSessions[selectedJadwalAbsen?.id]?.qrActive) ? (
+                          <div className="p-3 bg-amber-105 dark:bg-amber-950/20 border border-amber-500/30 text-amber-800 dark:text-amber-400 text-xs rounded-xl leading-relaxed">
+                            ⚠️ Perhatian: Dosen belum mengaktifkan/membuat sesi QR Code untuk matkul ini di panelnya. Pemindai tetap terbuka, silakan minta dosen mengaktifkan agar proses absensi Anda dapat divalidasi.
+                          </div>
+                        ) : (
+                          <div className="p-3 bg-rose-100 dark:bg-rose-950/20 border border-rose-500/30 text-rose-800 dark:text-rose-400 text-xs rounded-xl">
+                            ⚠️ Menunggu pemindaian QR Code yang valid dari dosen untuk matkul ini.
+                          </div>
+                        )}
+
+                        {/* Selfie verify */}
+                        {(courseSessions[selectedJadwalAbsen?.id]?.qrActive) && qrInputManual === (courseSessions[selectedJadwalAbsen?.id]?.qrCodeValue) && (
+                          <div className="space-y-3">
+                            {!capturedSelfieUrl ? (
+                              <div className="border border-dashed border-slate-300 dark:border-slate-800 p-5 rounded-2xl text-center space-y-2">
+                                <Camera className="w-7 h-7 text-teal-500 mx-auto" />
+                                <p className="text-[11px] text-slate-500">Ambil selfie Anda sebagai bukti kehadiran</p>
+                                <button onClick={startCamera} className="bg-teal-655 text-white text-[10px] font-bold py-1.5 px-4 rounded-lg">Ambil Selfie</button>
+                              </div>
+                            ) : (
+                              <div className="relative w-36 h-36 mx-auto rounded-2xl overflow-hidden border-2 border-teal-600">
+                                <img src={capturedSelfieUrl} className="w-full h-full object-cover" alt="Selfie" />
+                                <button onClick={() => setCapturedSelfieUrl(null)} className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-600 text-white text-[10px]">Hapus</button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <button 
+                          onClick={handleAbsenQrSubmit}
+                          disabled={!(courseSessions[selectedJadwalAbsen?.id]?.qrActive) || qrInputManual !== (courseSessions[selectedJadwalAbsen?.id]?.qrCodeValue) || !capturedSelfieUrl}
+                          className="w-full bg-emerald-600 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white font-bold py-3 text-xs rounded-xl transition uppercase tracking-wider"
+                        >
+                          Konfirmasi Kehadiran QR
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* WORKPLACE METHODE 3: FORM KETERANGAN IZIN */}
+                {activeAbsenMethod === 'izin' && (
+                  <div className="space-y-6">
+                    <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <h4 className="text-xs font-black text-teal-600 dark:text-teal-400 uppercase flex items-center gap-1">📝 Formulir Pengajuan Izin / Sakit</h4>
+                      <button onClick={() => setActiveAbsenMethod(null)} className="text-xs text-slate-400 font-bold hover:text-slate-600">&larr; Ganti Metode</button>
+                    </div>
+
+                    <form onSubmit={handleIzinSubmit} className="grid md:grid-cols-2 gap-6 items-start">
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-[10px] text-slate-400 block font-bold uppercase mb-1">Nama Mahasiswa</label>
+                            <input type="text" disabled value={currentUser?.nama} className="w-full bg-slate-100 dark:bg-[#12161b] p-2.5 rounded-xl text-xs border border-slate-300 dark:border-slate-800 text-slate-500" />
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-400 block font-bold uppercase mb-1">NIM</label>
+                            <input type="text" disabled value={currentUser?.nim} className="w-full bg-slate-100 dark:bg-[#12161b] p-2.5 rounded-xl text-xs border border-slate-300 dark:border-slate-800 text-slate-500" />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-slate-400 block font-bold uppercase mb-1">Jenis Pengajuan</label>
+                          <div className="flex gap-2">
+                            <button 
+                              type="button"
+                              onClick={() => setIzinForm({ ...izinForm, jenis: 'Izin' })}
+                              className={`flex-1 p-2 rounded-xl text-xs font-bold border transition ${
+                                izinForm.jenis === 'Izin' ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/20 text-teal-600' : 'border-slate-300 dark:border-slate-800'
+                              }`}
+                            >
+                              Izin Berhalangan
+                            </button>
+                            <button 
+                              type="button"
+                              onClick={() => setIzinForm({ ...izinForm, jenis: 'Sakit' })}
+                              className={`flex-1 p-2 rounded-xl text-xs font-bold border transition ${
+                                izinForm.jenis === 'Sakit' ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/20 text-amber-600' : 'border-slate-300 dark:border-slate-800'
+                              }`}
+                            >
+                              Sakit
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-slate-400 block font-bold uppercase mb-1">Alasan Detail</label>
+                          <textarea 
+                            value={izinForm.alasan} 
+                            onChange={e => setIzinForm({...izinForm, alasan: e.target.value})}
+                            placeholder="Berikan keterangan alasan yang jelas dan jujur..."
+                            className="w-full h-24 bg-white dark:bg-[#12161b] border border-slate-300 dark:border-slate-800 p-2.5 rounded-xl text-xs text-slate-900 dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-[10px] text-slate-400 block font-bold uppercase mb-1.5">Unggah Surat Keterangan / Surat Dokter (PDF/Foto)</label>
+                          <div className="border-2 border-dashed border-slate-300 dark:border-slate-800 hover:border-teal-500/40 rounded-2xl p-6 text-center space-y-2 relative cursor-pointer">
+                            <input 
+                              type="file" 
+                              accept="image/*,application/pdf"
+                              onChange={handleFileChange}
+                              className="absolute inset-0 opacity-0 cursor-pointer"
+                            />
+                            <Upload className="w-7 h-7 text-teal-500 mx-auto" />
+                            <p className="text-xs text-slate-500">Klik atau seret file ke sini untuk mengunggah dokumen pendukung</p>
+                            <span className="text-[9px] text-slate-400 block">Format: JPG, PNG, atau PDF (Maks. 2MB)</span>
+                          </div>
+                        </div>
+
+                        {izinForm.lampiranPreview && (
+                          <div className="bg-slate-100 dark:bg-[#12161b] p-3 rounded-xl border border-slate-200 dark:border-slate-850 flex items-center justify-between">
+                            <span className="text-[10px] font-semibold text-slate-500 truncate max-w-[200px]">✓ Lampiran Terdeteksi</span>
+                            <button type="button" onClick={() => setIzinForm({...izinForm, lampiranPreview: null})} className="text-xs text-rose-500 font-bold">Hapus</button>
+                          </div>
+                        )}
+
+                        <button 
+                          type="submit"
+                          className="w-full bg-teal-655 hover:bg-teal-600 text-white font-bold py-3 text-xs rounded-xl transition uppercase tracking-wider"
+                        >
+                          Kirim Pengajuan Izin
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
+
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= MODAL DETIL KAMERA ================= */}
+        {showSelfieCapture && (
+          <div className="fixed inset-0 bg-slate-950/95 z-[100] flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl overflow-hidden p-6 space-y-6 text-center">
+              <div>
+                <h3 className="font-bold text-white text-base">Verifikasi Pengenal Wajah (Face Lock)</h3>
+                <p className="text-xs text-slate-500 mt-1">Posisikan wajah Anda pada lingkaran kamera pengenal.</p>
+              </div>
+
+              <div className="w-56 h-56 rounded-full overflow-hidden border-4 border-teal-500 mx-auto relative bg-slate-950 flex items-center justify-center">
+                {selfieStream ? (
+                  <video 
+                    ref={videoRef} 
+                    autoPlay 
+                    playsInline 
+                    className="w-full h-full object-cover scale-x-[-1]"
+                  />
+                ) : (
+                  <div className="text-center p-4">
+                    <span className="text-4xl block animate-bounce">👩‍💻</span>
+                    <span className="text-[9px] text-teal-400 font-bold uppercase tracking-widest block mt-2">Menyiapkan Kamera...</span>
+                  </div>
+                )}
+                <div className="absolute inset-0 border-2 border-dashed border-teal-400/50 rounded-full pointer-events-none animate-spin" style={{ animationDuration: '12s' }}></div>
+              </div>
+
+              <div className="flex gap-3 justify-center">
+                <button 
+                  onClick={stopCamera} 
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs py-2.5 px-6 rounded-xl transition"
+                >
+                  Batal
+                </button>
+                <button 
+                  onClick={capturePhoto}
+                  className="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs py-2.5 px-6 rounded-xl transition shadow-lg shadow-teal-600/30"
+                >
+                  Ambil Foto Selfie
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
